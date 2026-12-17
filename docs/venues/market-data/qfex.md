@@ -50,7 +50,7 @@ Live-only 500 ms pulsed L2 order book and real-time public trade stream for QFEX
 
 - **Sequence tracking:** QFEX assigns a single per-connection monotonic `sequence` across all subscribed channels and symbols. On any gap (`seq > prev + 1`), the recorder logs a warning; the next 500 ms full `level2` snapshot refreshes every book cleanly.
 - **Seeding:** `feed_waits_for_a_snapshot` is `true`; consumers seed on the first `level2` snapshot.
-- **Heartbeats & disconnects:** sends WebSocket pings every 20 s and exits on close or read error. Liveness tracks `level2`/`trade` frames rather than pong/heartbeat frames, so it also exits when market data stops despite a responsive socket, letting systemd restart and resubscribe.
+- **Heartbeats & disconnects:** sends WebSocket pings every 20 s and exits on close or read error. If the recorder accepts no `level2` snapshot or trade for any configured market for 60 seconds, it exits so systemd restarts it and resubscribes. Pongs, heartbeats, and discarded frames do not reset the timer.
 - **Feed validity** (unseeded, stale, crossed, gapped) follows [Feed Validity](../../architecture/feed-validity.md).
 
 ## Recording and Development

@@ -381,10 +381,7 @@ impl App {
         let mut heartbeat = skip_interval(HEARTBEAT_INTERVAL);
         let mut rotate_tick = interval(Duration::from_secs(1));
         rotate_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        // Liveness for the data feed, not just the socket: pong/heartbeat frames
-        // keep a dead subscription looking connected, so they must not reset
-        // this. Only level2/trade frames prove the recorder is still receiving
-        // market data; when they stop, bail out and let systemd reconnect.
+        // Only accepted market data proves the subscription is delivering events.
         let mut last_market_data = Instant::now();
         let mut config_refresh =
             spawn_config_watcher(&[RECORDED_INSTRUMENTS_ENV], Config::from_env)?;
@@ -495,9 +492,7 @@ impl App {
         Ok(())
     }
 
-    /// Handle one text frame. Returns whether it carried market data
-    /// (`level2` or `trade`), which is what proves the data feed is alive;
-    /// pong/heartbeat/subscribed frames do not.
+    /// Returns true when the recorder accepted an event for a configured market.
     fn handle_text(&mut self, text: &str, received_ns: i64) -> Result<bool> {
         let header: WsHeader<'_> =
             serde_json::from_str(text).with_context(|| format!("bad QFEX frame: {text}"))?;
@@ -531,12 +526,8 @@ impl App {
         };
         let source_sequence = header.sequence.and_then(|s| i64::try_from(s).ok());
         match kind {
-            "level2" => self
-                .handle_level2(text, source_sequence, received_ns)
-                .map(|()| true),
-            "trade" => self
-                .handle_trade(text, source_sequence, received_ns)
-                .map(|()| true),
+            "level2" => self.handle_level2(text, source_sequence, received_ns),
+            "trade" => self.handle_trade(text, source_sequence, received_ns),
             "error" => bail!("QFEX MDS error frame: {text}"),
             "subscribed" | "unsubscribed" | "pong" | "heartbeat" | "refdata" => Ok(false),
             other => {
@@ -551,14 +542,14 @@ impl App {
         text: &str,
         source_sequence: Option<i64>,
         received_ns: i64,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let frame: WsLevel2Frame<'_> =
             serde_json::from_str(text).with_context(|| format!("bad QFEX level2 frame: {text}"))?;
         let Some(symbol) = frame.symbol.as_ref().map(|s| s.0.as_ref()) else {
-            return Ok(());
+            return Ok(false);
         };
         let Some(market) = self.markets.get_mut(symbol) else {
-            return Ok(());
+            return Ok(false);
         };
         let timestamp_ns = match frame.time.as_ref() {
             Some(raw) => parse_rfc3339_ns(raw.0.as_ref(), "level2.time")?,
@@ -567,7 +558,8 @@ impl App {
         let bids = parse_levels(frame.bid.as_deref().unwrap_or(&[]), "level2.bid")?;
         let asks = parse_levels(frame.ask.as_deref().unwrap_or(&[]), "level2.ask")?;
         let payload = QfexPayload::Snapshot { bids, asks };
-        record_event(market, source_sequence, timestamp_ns, received_ns, payload)
+        record_event(market, source_sequence, timestamp_ns, received_ns, payload)?;
+        Ok(true)
     }
 
     fn handle_trade(
@@ -575,32 +567,32 @@ impl App {
         text: &str,
         source_sequence: Option<i64>,
         received_ns: i64,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let frame: WsTradeFrame<'_> =
             serde_json::from_str(text).with_context(|| format!("bad QFEX trade frame: {text}"))?;
         let Some(symbol) = frame.symbol.as_ref().map(|s| s.0.as_ref()) else {
-            return Ok(());
+            return Ok(false);
         };
         let Some(market) = self.markets.get_mut(symbol) else {
-            return Ok(());
+            return Ok(false);
         };
         let timestamp_ns = match frame.time.as_ref() {
             Some(raw) => parse_rfc3339_ns(raw.0.as_ref(), "trade.time")?,
             None => received_ns,
         };
         if timestamp_ns < self.min_event_timestamp_ns {
-            return Ok(());
+            return Ok(false);
         }
         let (Some(price_raw), Some(size_raw), Some(side_raw)) =
             (frame.price.as_ref(), frame.size.as_ref(), frame.side.as_ref())
         else {
             eprintln!("QFEX MDS malformed trade frame missing price/size/side: {text}");
-            return Ok(());
+            return Ok(false);
         };
         let price = parse_decimal_f64(VENUE, price_raw.0.as_ref(), "trade.price")?;
         let size = parse_decimal_f64(VENUE, size_raw.0.as_ref(), "trade.size")?;
         if !is_print(price, size) {
-            return Ok(());
+            return Ok(false);
         }
         let side = parse_buy_sell_side(VENUE, side_raw.0.as_ref())?;
         let trade_id = frame
@@ -616,7 +608,8 @@ impl App {
                 execution_type: frame.execution_type.map(|s| s.0.into_owned()),
             },
         };
-        record_event(market, source_sequence, timestamp_ns, received_ns, payload)
+        record_event(market, source_sequence, timestamp_ns, received_ns, payload)?;
+        Ok(true)
     }
 
     fn flush_live(&mut self) -> Result<()> {
@@ -682,6 +675,14 @@ mod tests {
     use monte_core::{InstrumentId, Side};
     use monte_engine::{MarketDataUpdatePayload, SourceExchange};
 
+    const TEST_ENV: &[(&str, Option<&str>)] = &[
+        ("MARKET_DATA_SEGMENT_SPOOL", Some("none")),
+        ("MARKET_DATA_NATS_URL", None),
+        ("NATS_URL", None),
+        ("NATS_ADDR", None),
+        ("MARKET_DATA_CONFIG_REFRESH_SECONDS", Some("0")),
+    ];
+
     #[test]
     fn parses_rfc3339_nanoseconds_and_levels() {
         let ns = parse_rfc3339_ns("2026-12-12T06:37:50.299043046Z", "time").unwrap();
@@ -710,7 +711,7 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        crate::test_env::with_env(&[("MARKET_DATA_SEGMENT_SPOOL", Some("none"))], || {
+        crate::test_env::with_env(TEST_ENV, || {
             let data_dir = dir.join("qfex");
             let schema = Box::leak(Box::new(
                 Schema::parse_str(include_str!("../schemas/qfex_market_event.avsc")).unwrap(),
@@ -753,6 +754,19 @@ mod tests {
             let base_ns = now_timestamp_ns().unwrap() + 1_000_000;
             let t1 = base_ns;
             let t2 = base_ns + 130_000_000;
+            for ignored in [
+                r#"{"type":"pong"}"#,
+                r#"{"type":"heartbeat"}"#,
+                r#"{"type":"subscribed","channels":["level2"],"symbols":["NVDA-USD"]}"#,
+                r#"{"type":"level2"}"#,
+                r#"{"type":"level2","symbol":"OTHER"}"#,
+                r#"{"type":"trade"}"#,
+                r#"{"type":"trade","symbol":"OTHER"}"#,
+                r#"{"type":"trade","symbol":"NVDA-USD"}"#,
+                r#"{"type":"trade","symbol":"NVDA-USD","price":"1","size":"0","side":"BUY"}"#,
+            ] {
+                assert!(!app.handle_text(ignored, t1).unwrap(), "{ignored}");
+            }
             assert!(app.handle_text(l2_frame, t1).unwrap());
             app.flush_live().unwrap();
             assert!(app.handle_text(trade_frame, t2).unwrap());
@@ -802,72 +816,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The silence check must follow market-data frames, not any frame:
-    /// pong/heartbeat keep a dead subscription looking connected.
-    #[test]
-    fn only_market_data_frames_count_as_liveness() {
-        let dir = std::env::temp_dir().join(format!(
-            "monte-qfex-liveness-test-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        crate::test_env::with_env(&[("MARKET_DATA_SEGMENT_SPOOL", Some("none"))], || {
-            let schema = Box::leak(Box::new(
-                Schema::parse_str(include_str!("../schemas/qfex_market_event.avsc")).unwrap(),
-            ));
-            let def = qfex::MarketDefinition {
-                schema_version: qfex::DEFINITION_SCHEMA_VERSION,
-                instrument: "QFEX.NVDAUSDP".to_string(),
-                venue_symbol: "NVDA-USD".to_string(),
-                clob_pair_id: Some("3".to_string()),
-                base: "NVDA".to_string(),
-                quote: "USD".to_string(),
-                margin_asset: Some("USDC".to_string()),
-                product_category: Some("EQUITY".to_string()),
-                price_tick: "0.01".to_string(),
-                quantity_step: "0.001".to_string(),
-                min_quantity: Some("0.1".to_string()),
-                max_quantity: Some("10000000".to_string()),
-                default_max_leverage: Some(20),
-            };
-            let market = MarketConfig {
-                venue_symbol: def.venue_symbol.clone(),
-                instrument_symbol: def.symbol().to_owned(),
-                market_dir: def.market_dir(),
-                definition_json: serde_json::to_string(&def).unwrap(),
-            };
-            let config = Config {
-                data_dir: dir.join("qfex"),
-                ws_url: "wss://example.invalid".to_string(),
-                run_seconds: None,
-                segment_duration: Some(Duration::from_secs(900)),
-                initial_lookback: Duration::from_secs(3600 * 24 * 365 * 10),
-                avro_codec: AvroCodecChoice::Null,
-                markets: vec![market],
-            };
-            let mut app = App::from_config(config, schema).unwrap();
-            let t = now_timestamp_ns().unwrap();
-
-            let level2 = r#"{"sequence":1,"type":"level2","time":"2026-12-12T06:37:50.299043046Z","symbol":"NVDA-USD","bid":[["127.95","3.907"]],"ask":[["127.96","52.137"]]}"#;
-            let trade = r#"{"sequence":2,"type":"trade","trade_id":"x","time":"2026-12-12T06:37:50.455053450Z","symbol":"NVDA-USD","size":"1.5","price":"127.96","side":"BUY","execution_type":"NEW"}"#;
-            for control in [
-                r#"{"type":"pong"}"#,
-                r#"{"type":"heartbeat"}"#,
-                r#"{"type":"subscribed","channels":["level2"],"symbols":["NVDA-USD"]}"#,
-            ] {
-                assert!(!app.handle_text(control, t).unwrap(), "{control}");
-            }
-            assert!(app.handle_text(level2, t).unwrap());
-            assert!(app.handle_text(trade, t + 1).unwrap());
-            app.close_writers().unwrap();
-        });
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A socket that delivers one market-data frame and then only heartbeat
-    /// frames must not keep the recorder alive: the production failure was a
-    /// subscription that went quiet while pong/heartbeat kept the socket up.
+    /// Keep the feed active past the initial deadline, then send only heartbeats.
     #[test]
     fn reconnects_when_only_control_frames_keep_arriving() {
         use futures_util::{SinkExt, StreamExt};
@@ -879,77 +828,84 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        crate::test_env::with_env(
-            &[
-                ("MARKET_DATA_SEGMENT_SPOOL", Some("none")),
-                ("MARKET_DATA_NATS_URL", None),
-                ("NATS_URL", None),
-                ("MARKET_DATA_CONFIG_REFRESH_SECONDS", Some("0")),
-            ],
-            || {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .unwrap();
-                runtime.block_on(async {
-                    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-                        .await
-                        .unwrap();
-                    let url = format!("ws://{}", listener.local_addr().unwrap());
-                    let server = tokio::spawn(async move {
-                        let (stream, _) = listener.accept().await.unwrap();
-                        let mut ws =
-                            tokio_tungstenite::accept_async(stream).await.unwrap();
-                        // Consume the subscribe request.
-                        let _ = ws.next().await;
-                        ws.send(Message::Text(
-                            r#"{"sequence":1,"type":"level2","time":"2026-12-12T06:37:50.299043046Z","symbol":"NVDA-USD","bid":[["127.95","3.907"]],"ask":[["127.96","52.137"]]}"#.into(),
-                        ))
-                        .await
-                        .unwrap();
-                        for _ in 0..20 {
-                            tokio::time::sleep(Duration::from_millis(200)).await;
-                            if ws
-                                .send(Message::Text(r#"{"type":"heartbeat"}"#.into()))
-                                .await
-                                .is_err()
-                            {
-                                return;
-                            }
+        crate::test_env::with_env(TEST_ENV, || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let url = format!("ws://{}", listener.local_addr().unwrap());
+                let (sent, mut last_snapshot) = tokio::sync::oneshot::channel();
+                let server = tokio::spawn(async move {
+                    let (stream, _) = listener.accept().await.unwrap();
+                    let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+                    ws.next().await.unwrap().unwrap();
+                    let mut snapshots = interval(Duration::from_millis(500));
+                    let start = Instant::now();
+                    for sequence in 1.. {
+                        snapshots.tick().await;
+                        let snapshot = json!({
+                            "sequence": sequence, "type": "level2", "symbol": "NVDA-USD",
+                            "bid": [["127.95","3.907"]], "ask": [["127.96","52.137"]]
+                        });
+                        let sent_at = Instant::now();
+                        ws.send(Message::Text(snapshot.to_string().into()))
+                            .await
+                            .unwrap();
+                        if sent_at.duration_since(start) > DEFAULT_SILENCE_LIMIT {
+                            sent.send(sent_at).unwrap();
+                            break;
                         }
-                    });
-
-                    let config = Config {
-                        data_dir: dir.join("qfex"),
-                        ws_url: url,
-                        run_seconds: None,
-                        segment_duration: Some(Duration::from_secs(900)),
-                        initial_lookback: Duration::from_secs(3600 * 24 * 365 * 10),
-                        avro_codec: AvroCodecChoice::Null,
-                        markets: vec![MarketConfig {
-                            venue_symbol: "NVDA-USD".to_string(),
-                            instrument_symbol: "QFEX.NVDAUSDP".to_string(),
-                            market_dir: "NVDAUSDP".to_string(),
-                            definition_json: "{}".to_string(),
-                        }],
-                    };
-                    let schema = Box::leak(Box::new(
-                        Schema::parse_str(include_str!("../schemas/qfex_market_event.avsc"))
-                            .unwrap(),
-                    ));
-                    let app = App::from_config(config, schema).unwrap();
-                    let result = tokio::time::timeout(Duration::from_secs(5), app.run())
-                        .await
-                        .expect("recorder must exit on market-data silence");
-                    let err = result.expect_err("market-data silence must fail the run");
-                    assert!(
-                        format!("{err:#}").contains("market data silent"),
-                        "{err:#}"
-                    );
-                    server.abort();
+                    }
+                    loop {
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                        if ws
+                            .send(Message::Text(r#"{"type":"heartbeat"}"#.into()))
+                            .await
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
                 });
-            },
-        );
+
+                let config = Config {
+                    data_dir: dir.join("qfex"),
+                    ws_url: url,
+                    run_seconds: None,
+                    segment_duration: Some(Duration::from_secs(900)),
+                    initial_lookback: Duration::from_secs(3600 * 24 * 365 * 10),
+                    avro_codec: AvroCodecChoice::Null,
+                    markets: vec![MarketConfig {
+                        venue_symbol: "NVDA-USD".to_string(),
+                        instrument_symbol: "QFEX.NVDAUSDP".to_string(),
+                        market_dir: "NVDAUSDP".to_string(),
+                        definition_json: "{}".to_string(),
+                    }],
+                };
+                let schema = Box::leak(Box::new(
+                    Schema::parse_str(include_str!("../schemas/qfex_market_event.avsc")).unwrap(),
+                ));
+                let app = App::from_config(config, schema).unwrap();
+                let result = tokio::time::timeout(
+                    DEFAULT_SILENCE_LIMIT * 2 + Duration::from_secs(5),
+                    app.run(),
+                )
+                .await
+                .expect("recorder must exit on market-data silence");
+                let err = result.expect_err("market-data silence must fail the run");
+                assert!(format!("{err:#}").contains("market data silent"), "{err:#}");
+                server.abort();
+                let sent_at = last_snapshot
+                    .try_recv()
+                    .expect("recorder exited while snapshots were active");
+                assert!(
+                    sent_at.elapsed() >= DEFAULT_SILENCE_LIMIT,
+                    "snapshot did not reset the silence timer"
+                );
+            });
+        });
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
