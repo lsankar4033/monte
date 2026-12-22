@@ -63,6 +63,7 @@ and process layout.
 | Based (Atlas) | [✓](venues/market-data/based.md) | [✓](venues/order-entry/based.md) | Off-chain (Zero) | Spot, perpetual | Levels |
 | Binance | [✓](venues/market-data/binance.md) | [✓](venues/order-entry/binance.md) | CEX | Spot, perpetual | Levels |
 | Bitget | [✓](venues/market-data/bitget.md) |  | CEX | Spot, perpetual | Levels |
+| BULK | [✓](venues/market-data/bulk.md) |  | Solana | Perpetual | Levels |
 | Bybit | [✓](venues/market-data/bybit.md) | [✓](venues/order-entry/bybit.md) | CEX | Spot, perpetual | Levels |
 | Coinbase | [✓](venues/market-data/coinbase.md) | [✓](venues/order-entry/coinbase.md) | CEX | Spot | Levels |
 | Crypto.com (CDC) | [✓](venues/market-data/cdc.md) |  | CEX | Spot, perpetual | Levels |
@@ -74,9 +75,11 @@ and process layout.
 | KuCoin | [✓](venues/market-data/kucoin.md) |  | CEX | Spot, perpetual | Levels |
 | Lighter | [✓](venues/market-data/lighter.md) | [✓](venues/order-entry/lighter.md) | Lighter | Perpetual | Levels |
 | OKX | [✓](venues/market-data/okx.md) | [✓](venues/order-entry/okx.md) | CEX | Spot, perpetual | Levels |
+| Phemex | [✓](venues/market-data/phemex.md) |  | CEX | Spot, perpetual | Levels |
 | Pendle V2 AMM (PENDLE) | [✓](venues/market-data/pendle.md) |  | Monad | PT, YT (AMM) | Levels, drawn from each pool |
 | Polymarket | [✓](venues/market-data/polymarket.md) | [✓](venues/order-entry/polymarket.md) | Polygon | Prediction market | Levels |
 | QFEX | [✓](venues/market-data/qfex.md) | [✓](venues/order-entry/qfex.md) | Off-chain | Perpetual | Levels |
+| RISEx | [✓](venues/market-data/risex.md) |  | RISE Chain | Perpetual | Levels |
 | Travix | [✓](venues/market-data/travix.md) | [✓](venues/order-entry/travix.md) | Off-chain (Monad) | Perpetual | Levels |
 | Uniswap v3 (UNIV3) | [✓](venues/market-data/univ3.md) | [✓](venues/order-entry/univ3.md) | many | Spot (AMM) | Levels, drawn from each pool |
 | Uniswap v4 (UNIV4) | [✓](venues/market-data/univ4.md) | [✓](venues/order-entry/univ4.md) | many | Spot (AMM) | Levels, drawn from each pool |

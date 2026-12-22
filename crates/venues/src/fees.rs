@@ -10,9 +10,9 @@
 //! A venue with no fee confirmed has no default, so a simulation must give one.
 
 use crate::{
-    atlas, based, binance, bitget, bybit, cdc, coinbase, crystal, extended, gate, hellotrade,
-    hyperliquid, kraken, kucoin, kuru, kuru2, lighter, okx, polymarket, qfex, travix, univ3,
-    univ4,
+    atlas, based, binance, bitget, bulk, bybit, cdc, coinbase, crystal, extended, gate, hellotrade,
+    hyperliquid, kraken, kucoin, kuru, kuru2, lighter, okx, phemex, polymarket, qfex, risex,
+    travix, univ3, univ4,
 };
 use monte_execution::FeeBps;
 
@@ -47,6 +47,11 @@ pub fn default_fee_bps(instrument: &str) -> Option<FeeBps> {
         // Bitget VIP 0 spot and USDT-M perpetual rates (bitget.com/fee), 2026-12.
         bitget::VENUE if perp => bps(2.0, 6.0),
         bitget::VENUE => bps(10.0, 10.0),
+        // BULK VIP 0 crypto perpetuals (docs.bulk.trade/bulk-exchange/fees.md,
+        // read 2026-12-22): Growth Mode maker 0 bps / crypto taker 3.5 bps.
+        // TradFi taker is 1.5 bps; specify it per market in simulation.
+        bulk::VENUE if perp => bps(0.0, 3.5),
+        bulk::VENUE => None,
         // Bybit's non-VIP spot and USDT perpetual rates, 2026-11.
         bybit::VENUE if perp => bps(2.0, 5.5),
         bybit::VENUE => bps(10.0, 10.0),
@@ -125,6 +130,14 @@ pub fn default_fee_bps(instrument: &str) -> Option<FeeBps> {
         // pay 5.0 bps maker / 10.0 bps taker; commodities and equity indices
         // pay 2.0 bps maker / 5.0 bps taker (specify in simulation spec).
         qfex::VENUE => bps(5.0, 10.0),
+        // Phemex VIP 0 (phemex.com/help-center/phemex-trading-fee-structure,
+        // 2026-02-12 schedule read 2026-12-22): contract maker/taker
+        // 0.01%/0.06%; spot 0.10%/0.10%.
+        phemex::VENUE if perp => bps(1.0, 6.0),
+        phemex::VENUE => bps(10.0, 10.0),
+        // RISEx tier 1, rolling 14-day volume zero (docs.risechain.com/docs/
+        // risex/trading/fees, read 2026-12-22): 1.00 bps maker / 3.00 bps taker.
+        risex::VENUE => bps(1.0, 3.0),
         // Slipstream pools adjust swap fees dynamically via `swapFeeManager`
         // and suffix their instrument IDs with `tickSpacing` rather than fee,
         // so there is no static bps default from the symbol alone.
@@ -186,6 +199,7 @@ mod tests {
             ("BINANCE.BTCGBP", (10.0, 10.0)),
             ("BITGET.BTCUSDT", (10.0, 10.0)),
             ("BITGET.BTCUSDTP", (2.0, 6.0)),
+            ("BULK.BTCUSDP", (0.0, 3.5)),
             ("BYBIT.BTCUSDT", (10.0, 10.0)),
             ("CDC.BTCUSD", (25.0, 50.0)),
             ("CDC.BTCUSDP", (2.0, 4.0)),
@@ -212,6 +226,9 @@ mod tests {
             ("AFPERPS.BTCUSDCP", (-0.5, 4.5)),
             ("HELLOTRADE.BTCUSDCP", (0.0, 2.0)),
             ("QFEX.AAPLUSDP", (5.0, 10.0)),
+            ("PHEMEX.BTCUSDT", (10.0, 10.0)),
+            ("PHEMEX.BTCUSDTP", (1.0, 6.0)),
+            ("RISEX.BTCUSDCP", (1.0, 3.0)),
             ("UNIV3.143.MONUSDC_3000", (-30.0, 30.0)),
             ("UNIV4.143.MONUSDC_500", (-5.0, 5.0)),
         ] {

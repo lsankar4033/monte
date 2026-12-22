@@ -242,6 +242,7 @@ pub(crate) fn parse_message(text: &str) -> Result<ParsedMessage> {
                 last_seq: obu.u,
                 timestamp_ns,
                 event_timestamp_ns,
+                auxiliary_timestamp_ns: None,
                 bids,
                 asks,
             }))
@@ -269,6 +270,7 @@ pub(crate) fn parse_message(text: &str) -> Result<ParsedMessage> {
                 pair: trade.currency_pair,
                 timestamp_ns,
                 event_timestamp_ns,
+                auxiliary_timestamp_ns: None,
                 side,
                 price,
                 size,
@@ -305,6 +307,7 @@ pub(crate) fn parse_message(text: &str) -> Result<ParsedMessage> {
                     pair: trade.contract,
                     timestamp_ns,
                     event_timestamp_ns,
+                    auxiliary_timestamp_ns: None,
                     side,
                     price,
                     size,

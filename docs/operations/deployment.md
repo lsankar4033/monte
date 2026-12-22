@@ -467,6 +467,7 @@ vs. perpetual-futures categories:
 | Based (Atlas) | `based_recorder` | `{"category": "spot" \| "perp", "symbol": "BTCUSDT"}` | Must match unit's `BASED_CATEGORY`; hot-reloads |
 | Binance | `binance_recorder` | `{"category": "spot" \| "perp", "symbol": "BTCUSDT"}` | Must match unit's `BINANCE_CATEGORY`; hot-reloads |
 | Bitget | `bitget_recorder` | `{"category": "spot" \| "perp", "symbol": "BTCUSDT"}` | Must match unit's `BITGET_CATEGORY`; hot-reloads |
+| BULK | `bulk_recorder` | `{"symbol": "BTC-USD"}` | Hot-reloads |
 | Bybit | `bybit_recorder` | `{"category": "spot" \| "linear", "symbol": "BTCUSDT"}` | Must match unit's `BYBIT_CATEGORY`; hot-reloads |
 | Coinbase | `coinbase_recorder` | `{"product_id": "MON-USD"}` | Hot-reloads |
 | Crypto.com (CDC) | `cdc_recorder` | `{"instrument_name": "BTC_USD"}` or `{"instrument_name": "BTCUSD-PERP"}` | Hot-reloads |
@@ -477,9 +478,11 @@ vs. perpetual-futures categories:
 | KuCoin | `kucoin_recorder` | `{"category": "spot" \| "perp", "symbol": "BTC-USDT" \| "XBTUSDTM"}` | Must match unit's `KUCOIN_CATEGORY`; hot-reloads |
 | Lighter | `lighter_recorder` | `{"market_index": 91}` | Hot-reloads |
 | OKX | `okx_recorder` | `{"inst_id": "BTC-USDT-SWAP"}` | Must match unit's `OKX_CATEGORY`; hot-reloads |
+| Phemex | `phemex_recorder` | `{"category": "spot" \| "perp", "symbol": "sBTCUSDT" \| "BTCUSDT"}` | Must match unit's `PHEMEX_CATEGORY`; hot-reloads |
 | PENDLE | `pendle_recorder` | `{"chain_id": 143, "market_address": "0x...", "kind": "both", "expected_pt_instrument": "PENDLE.143.PT_SUSDE_28JAN2027_9BF15C", "expected_yt_instrument": "PENDLE.143.YT_SUSDE_28JAN2027_9BF15C", "comment": "..."}` | Optional `kind` (`"both"` default, `"pt"`, `"yt"`), `factory_address`, `router_address`, `expected_*`, and ignored `"comment"` |
 | Polymarket | `polymarket_recorder` | `{"token_id": "<clob_token_id>", "comment": "..."}` | Hot-reloads; `"comment"` is optional and ignored |
 | QFEX | `qfex_recorder` | `{"symbol": "AAPL-USD"}` | Hot-reloads |
+| RISEx | `risex_recorder` | `{"market_id": 1}` | Hot-reloads |
 | Kalshi | `kalshi_recorder` | `{"category": "event", "ticker": "KXBTC-26DEC31-T100000"}` or `{"category": "perp", "ticker": "KXBTCPERP"}` | Restart |
 | Travix | `travix_recorder` | `{"symbol": "BTC-USDC"}` | Hot-reloads |
 | UNIV3 | `univ3_recorder` | `{"chain_id": 143, "pool_address": "0x...", "factory_address": "0x...", "expected_instrument": "UNIV3.143.MONUSDC_3000", "comment": "..."}` | Optional `factory_address`, `expected_instrument`, and ignored `"comment"` |

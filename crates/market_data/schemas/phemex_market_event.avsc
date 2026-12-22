@@ -1,0 +1,159 @@
+{
+  "type": "record",
+  "name": "MarketEvent",
+  "namespace": "com.phemex.marketdata.v1",
+  "doc": "Phemex public websocket market data event row stored in an Avro Object Container File. Spot quantities/prices are normalized from scaled Ep/Ev integers using the resolved market's priceScale and base currency valueScale; linear perpetuals are real-value Rp/Rq strings. Sizes are base units in both categories.",
+  "fields": [
+    {
+      "name": "eventType",
+      "type": {
+        "type": "enum",
+        "name": "EventType",
+        "symbols": ["Reserved0", "Snapshot", "L2Update", "Trade"]
+      },
+      "doc": "Valid binary enum codes are Snapshot=1, L2Update=2, Trade=3. Reserved0 is invalid."
+    },
+    {
+      "name": "sequenceNumber",
+      "type": "long",
+      "doc": "Writer-local monotonic sequence number used to preserve websocket receive order per category/instrument."
+    },
+    {
+      "name": "sourceSequence",
+      "type": ["null", "long"],
+      "default": null,
+      "doc": "Phemex per-symbol monotonic sequence on book and trade rows. It is not contiguous: it advances for events on other symbols too."
+    },
+    {
+      "name": "eventTimestampNs",
+      "type": ["null", "long"],
+      "default": null,
+      "doc": "Phemex linear-perp dts (data publish time) in Unix epoch nanoseconds; null for spot (no separate publish clock) and synthetic minute book images."
+    },
+    {
+      "name": "timestampNs",
+      "type": "long",
+      "doc": "Phemex venue timestamp in Unix epoch nanoseconds: book timestamp or trade-row timestamp; receivedTimestampNs for synthetic minute book images."
+    },
+    {
+      "name": "receivedTimestampNs",
+      "type": "long",
+      "doc": "Local socket-read receive time in Unix epoch nanoseconds."
+    },
+    {
+      "name": "matchingTimestampNs",
+      "type": ["null", "long"],
+      "default": null,
+      "doc": "Phemex linear-perp mts (matching-engine time) in Unix epoch nanoseconds; null for spot and synthetic minute images."
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "doc": "Phemex market category: spot or perp."
+    },
+    {
+      "name": "pair",
+      "type": "string",
+      "doc": "Phemex native symbol, for example sBTCUSDT or BTCUSDT."
+    },
+    {
+      "name": "symbol",
+      "type": "string",
+      "doc": "Normalized instrument symbol after the venue prefix, for example BTCUSDT or BTCUSDTP."
+    },
+    {
+      "name": "payload",
+      "type": [
+        {
+          "type": "record",
+          "name": "SnapshotPayload",
+          "fields": [
+            {
+              "name": "bids",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "SnapshotBidLevel",
+                  "fields": [
+                    { "name": "price", "type": "double" },
+                    { "name": "size", "type": "double" }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "asks",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "SnapshotAskLevel",
+                  "fields": [
+                    { "name": "price", "type": "double" },
+                    { "name": "size", "type": "double" }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "record",
+          "name": "L2UpdatePayload",
+          "fields": [
+            {
+              "name": "changes",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "LevelChange",
+                  "fields": [
+                    {
+                      "name": "side",
+                      "type": {
+                        "type": "enum",
+                        "name": "BookSide",
+                        "symbols": ["Reserved0", "Buy", "Sell"]
+                      }
+                    },
+                    { "name": "price", "type": "double" },
+                    {
+                      "name": "size",
+                      "type": "double",
+                      "doc": "Updated aggregate quantity at the price level in base units. Zero removes the level."
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "record",
+          "name": "TradePayload",
+          "fields": [
+            {
+              "name": "side",
+              "type": {
+                "type": "enum",
+                "name": "TradeSide",
+                "symbols": ["Reserved0", "Buy", "Sell"]
+              },
+              "doc": "Aggressor side reported by Phemex's public trade channel."
+            },
+            { "name": "price", "type": "double" },
+            { "name": "size", "type": "double" },
+            {
+              "name": "tradeId",
+              "type": "string",
+              "doc": "Synthetic stable id timestamp:side:price:size because the public row carries no venue trade id."
+            }
+          ]
+        }
+      ],
+      "doc": "Event-specific payload. The branch must agree with eventType."
+    }
+  ]
+}

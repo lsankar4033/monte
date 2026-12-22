@@ -20,6 +20,7 @@ recorder.
 | [Based (Atlas)](based.md) | Off-chain (Zero) | Tokyo | Levels (diffs) | Not measured | Live-only | Signals only | [Yes](../order-entry/based.md) |
 | [Binance](binance.md) | CEX | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | Trades lead | Yes ([Tardis](tardis.md)) | Yes (Levels) | [Yes](../order-entry/binance.md) |
 | [Bitget](bitget.md) | CEX | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | Trades lead | Yes ([Tardis](tardis.md)) | Yes (Levels) | No |
+| [BULK](bulk.md) | Solana | Tokyo (AWS `ap-northeast-1`) | Levels (full images) | No local cleaning | Live-only | Signals only | No |
 | [Bybit](bybit.md) | CEX | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | Trades lead | Yes ([Tardis](tardis.md)) | Yes (Levels) | [Yes](../order-entry/bybit.md) |
 | [Coinbase](coinbase.md) | CEX | N. Virginia (AWS `us-east-1`) | Levels (diffs) | No local cleaning | Yes ([Tardis](tardis.md)) | Yes (Levels) | [Yes](../order-entry/coinbase.md) |
 | [Crypto.com (CDC)](cdc.md) | CEX | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | Trades lead | Yes ([Tardis](tardis.md)) | Signals only | No |
@@ -31,9 +32,11 @@ recorder.
 | [KuCoin](kucoin.md) | CEX | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | No local cleaning | Yes ([Tardis](tardis.md)) | Signals only | No |
 | [Lighter](lighter.md) | Lighter | Tokyo | Levels (diffs) | Trades lead | Yes ([Tardis](tardis.md)) | Yes (Levels) | [Yes](../order-entry/lighter.md) |
 | [OKX](okx.md) | CEX | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | Trades lead | Yes ([Tardis](tardis.md)) | Yes (Levels) | [Yes](../order-entry/okx.md) |
+| [Phemex](phemex.md) | CEX | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | No local cleaning | Live-only | Signals only | No |
 | [Pendle V2 AMM (PENDLE)](pendle.md) | Monad | N/A | Levels (AMM curve) | Atomic | Yes (RPC) | Signals only | No |
 | [Polymarket](polymarket.md) | Polygon | London (AWS `eu-west-2`) | Levels (diffs) | Book leads | Yes ([Tardis](tardis.md)) | Yes (Levels) | [Yes](../order-entry/polymarket.md) |
 | [QFEX](qfex.md) | Off-chain | Tokyo (AWS `ap-northeast-1`) | Levels (500 ms snapshots) | Trades lead | Live-only | Yes (Levels) | [Yes](../order-entry/qfex.md) |
+| [RISEx](risex.md) | RISE Chain | Tokyo (AWS `ap-northeast-1`) | Levels (diffs + checksum) | No local cleaning | Live-only book; trade history | Signals only | No |
 | [Travix](travix.md) | Off-chain (Monad) | Tokyo (AWS `ap-northeast-1`) | Levels (diffs) | No local cleaning | Live-only | Signals only | [Yes](../order-entry/travix.md) |
 | [Uniswap v3 (UNIV3)](univ3.md) | many | N/A | Levels (AMM curve) | Atomic | Yes (RPC) | Yes (CLMM) | [Yes](../order-entry/univ3.md) |
 | [Uniswap v4 (UNIV4)](univ4.md) | many | N/A | Levels (AMM curve) | Atomic | Yes (RPC) | Yes (CLMM) | [Yes](../order-entry/univ4.md) |

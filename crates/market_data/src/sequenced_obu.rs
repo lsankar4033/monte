@@ -1,8 +1,9 @@
 //! Shared sequenced-OBU category recorder for venues whose public venue
-//! streams pair a sequenced order-book channel (snapshot + incremental diffs
-//! with first/last sequence bounds) with a public trades channel on separate
-//! spot and linear-perpetual WebSocket connections (currently Gate and
-//! KuCoin).
+//! streams pair a sequenced order-book channel (snapshot + incremental diffs)
+//! with a public trades channel on separate spot and linear-perpetual
+//! WebSocket connections (Gate, KuCoin, and Phemex). Gate and KuCoin verify
+//! contiguous first/last sequence bounds; Phemex verifies only monotonic
+//! sequence increase, because its counter advances for other symbols too.
 //!
 //! Each venue implements [`SequencedObuVenue`] to supply its config loader,
 //! wire parser, subscribe/resubscribe frames, and heartbeat ping frame. This
@@ -19,7 +20,7 @@ use crate::live_publish::{
     BestEffortNatsPublisher, LiveBatcher, LiveEnvelopeHeader, new_publisher_session_id,
 };
 use crate::local_book::SequenceCheck;
-use crate::merged_book::{DepthSpec, MergedBook, MergedUpdate};
+use crate::merged_book::{DepthSpec, MergedBook, MergedUpdate, SequencePolicy};
 use crate::recorded_instruments::RECORDED_INSTRUMENTS_ENV;
 use crate::recorder_common::{
     AvroCodecChoice, IMAGE_TICK, ShutdownSignal, env_var_any, initial_lookback_env,
@@ -45,7 +46,9 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 /// service manager restarts a silently half-open connection.
 const SILENCE_LIMIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 60 });
 /// Consecutive OBU sequence gaps on one market before exiting with an error
-/// rather than resubscribing forever.
+/// rather than resubscribing forever. Only reachable where the venue's
+/// sequence can decrease, since Gate and KuCoin gaps and Phemex's monotonic
+/// sequence resubscribe instead.
 const MAX_CONSECUTIVE_GAPS: u32 = 3;
 
 pub(crate) type ObuPayload = LevelPayload<()>;
@@ -211,6 +214,9 @@ pub(crate) struct ObuUpdate {
     pub(crate) last_seq: i64,
     pub(crate) timestamp_ns: i64,
     pub(crate) event_timestamp_ns: Option<i64>,
+    /// Additional venue clock (Phemex linear-perp `mts`), archived in the
+    /// venue's extra root field and ignored by other venues.
+    pub(crate) auxiliary_timestamp_ns: Option<i64>,
     pub(crate) bids: Vec<Level>,
     pub(crate) asks: Vec<Level>,
 }
@@ -246,6 +252,9 @@ pub(crate) struct ParsedTrade<E = ()> {
     pub(crate) source_sequence: Option<i64>,
     pub(crate) timestamp_ns: i64,
     pub(crate) event_timestamp_ns: Option<i64>,
+    /// Additional venue clock (Phemex linear-perp `mts`), archived in the
+    /// venue's extra root field and ignored by other venues.
+    pub(crate) auxiliary_timestamp_ns: Option<i64>,
     /// The venue's own trade fields, archived after `tradeId`.
     pub(crate) extra: E,
 }
@@ -260,9 +269,19 @@ pub(crate) trait SequencedObuVenue: Send + Sync + 'static {
     const DEFAULT_HEARTBEAT_PERIOD: Duration;
     const FIRST_SEQ_LABEL: &'static str;
     const LAST_SEQ_LABEL: &'static str;
+    /// How this venue's incremental OBU sequence advances. Defaults to
+    /// contiguous first/last bounds; Phemex overrides it to monotonic.
+    const SEQUENCE_POLICY: SequencePolicy = SequencePolicy::Contiguous;
     /// The venue's own trade fields; its schema's `TradePayload` must list
     /// exactly the fields this writes.
     type TradeExtra: TradeExtra + Send + Sync + 'static;
+
+    /// Extra root fields to archive for one event, given its auxiliary
+    /// timestamp. Phemex uses this for its `mts` clock; other venues write
+    /// nothing.
+    fn extra_avro_fields(_auxiliary_timestamp_ns: Option<i64>) -> Vec<(String, Value)> {
+        Vec::new()
+    }
 
     fn load_config() -> Pin<Box<dyn Future<Output = Result<ObuConfig>> + Send>>;
     fn parse_message(text: &str) -> Result<ParsedMessage<Self::TradeExtra>>;
@@ -333,11 +352,13 @@ impl<V: SequencedObuVenue> CategoryApp<V> {
             specs.push(DepthSpec {
                 depth: V::depth_levels(fast),
                 incremental: false,
+                sequence_policy: SequencePolicy::Contiguous,
             });
         }
         specs.push(DepthSpec {
             depth: V::depth_levels(obu_depth),
             incremental: true,
+            sequence_policy: V::SEQUENCE_POLICY,
         });
         specs
     }
@@ -630,12 +651,20 @@ impl<V: SequencedObuVenue> CategoryApp<V> {
             ParsedMessage::Error(err) => {
                 bail!("{} {} websocket error: {err}", V::LABEL, self.category)
             }
-            ParsedMessage::Obu(obu) => self.handle_obu(obu, received_timestamp_ns),
+            ParsedMessage::Obu(obu) => {
+                let auxiliary_timestamp_ns = obu.auxiliary_timestamp_ns;
+                self.handle_obu(obu, received_timestamp_ns, auxiliary_timestamp_ns)
+            }
             ParsedMessage::Trades(trades) => self.handle_trades(trades, received_timestamp_ns),
         }
     }
 
-    fn handle_obu(&mut self, obu: ObuUpdate, received_timestamp_ns: i64) -> Result<()> {
+    fn handle_obu(
+        &mut self,
+        obu: ObuUpdate,
+        received_timestamp_ns: i64,
+        auxiliary_timestamp_ns: Option<i64>,
+    ) -> Result<()> {
         if !self.depth_specs.iter().any(|spec| spec.depth == obu.depth) {
             return Ok(());
         }
@@ -654,6 +683,7 @@ impl<V: SequencedObuVenue> CategoryApp<V> {
                 obu.event_timestamp_ns,
                 received_timestamp_ns,
                 Some(obu.last_seq),
+                auxiliary_timestamp_ns,
             );
         }
         if obu.full {
@@ -672,6 +702,7 @@ impl<V: SequencedObuVenue> CategoryApp<V> {
                 obu.event_timestamp_ns,
                 received_timestamp_ns,
                 Some(obu.last_seq),
+                auxiliary_timestamp_ns,
             );
         }
         if !market.book.is_depth_synced(obu.depth) {
@@ -727,6 +758,7 @@ impl<V: SequencedObuVenue> CategoryApp<V> {
                     obu.event_timestamp_ns,
                     received_timestamp_ns,
                     None,
+                    auxiliary_timestamp_ns,
                 );
             }
             Some(SequenceCheck::Apply) => {
@@ -748,6 +780,7 @@ impl<V: SequencedObuVenue> CategoryApp<V> {
             event_timestamp_ns,
             received_timestamp_ns,
             Some(last_seq),
+            auxiliary_timestamp_ns,
         )
     }
 
@@ -768,6 +801,7 @@ impl<V: SequencedObuVenue> CategoryApp<V> {
                 trade.event_timestamp_ns,
                 received_timestamp_ns,
                 trade.source_sequence,
+                trade.auxiliary_timestamp_ns,
                 LevelPayload::Trade {
                     side: trade.side,
                     price: trade.price,
@@ -837,6 +871,9 @@ struct MarketRuntime {
     last_book_received_ns: Option<i64>,
     live: LiveBatcher,
     writer: BackgroundAvroWriter,
+    /// Root fields for the venue's additional clock (Phemex `mts`), or no
+    /// fields for every other venue.
+    extra_avro_fields: fn(Option<i64>) -> Vec<(String, Value)>,
 }
 
 impl MarketRuntime {
@@ -894,6 +931,7 @@ impl MarketRuntime {
             last_book_received_ns: None,
             live,
             writer,
+            extra_avro_fields: V::extra_avro_fields,
         })
     }
 
@@ -905,6 +943,7 @@ impl MarketRuntime {
         event_timestamp_ns: Option<i64>,
         received_timestamp_ns: i64,
         source_sequence: Option<i64>,
+        auxiliary_timestamp_ns: Option<i64>,
     ) -> Result<()> {
         let started = self.book.is_started();
         let payload = match update {
@@ -940,6 +979,7 @@ impl MarketRuntime {
             event_timestamp_ns,
             received_timestamp_ns,
             source_sequence,
+            auxiliary_timestamp_ns,
             payload,
         )
     }
@@ -950,6 +990,7 @@ impl MarketRuntime {
         event_timestamp_ns: Option<i64>,
         received_timestamp_ns: i64,
         source_sequence: Option<i64>,
+        auxiliary_timestamp_ns: Option<i64>,
         payload: LevelPayload<E>,
     ) -> Result<()> {
         self.append_event_with_live_time(
@@ -959,6 +1000,7 @@ impl MarketRuntime {
             timestamp_ns,
             received_timestamp_ns,
             source_sequence,
+            auxiliary_timestamp_ns,
             payload,
         )
     }
@@ -977,6 +1019,7 @@ impl MarketRuntime {
             live_received_ns,
             live_received_ns,
             source_sequence,
+            None,
             payload,
         )
     }
@@ -990,6 +1033,7 @@ impl MarketRuntime {
         live_timestamp_ns: i64,
         live_received_timestamp_ns: i64,
         source_sequence: Option<i64>,
+        auxiliary_timestamp_ns: Option<i64>,
         payload: LevelPayload<E>,
     ) -> Result<()> {
         let updates = payload.live_updates(ArchivedTradeSide::Aggressor);
@@ -1002,10 +1046,11 @@ impl MarketRuntime {
         let category = self.config.category.to_string();
         let pair = self.config.pair.clone();
         let symbol = self.config.instrument_symbol.clone();
+        let extra_avro_fields = self.extra_avro_fields;
         self.writer.hold_with(received_timestamp_ns, move || {
             let event_type = payload.event_type();
             let payload_value = payload.to_avro();
-            Value::Record(vec![
+            let mut fields = vec![
                 ("eventType".to_string(), event_type),
                 ("sequenceNumber".to_string(), Value::Long(sequence_number)),
                 (
@@ -1024,8 +1069,10 @@ impl MarketRuntime {
                 ("category".to_string(), Value::String(category)),
                 ("pair".to_string(), Value::String(pair)),
                 ("symbol".to_string(), Value::String(symbol)),
-                ("payload".to_string(), payload_value),
-            ])
+            ];
+            fields.extend(extra_avro_fields(auxiliary_timestamp_ns));
+            fields.push(("payload".to_string(), payload_value));
+            Value::Record(fields)
         });
         Ok(())
     }

@@ -112,6 +112,7 @@ segments fall back to `legacy-market.json`; see
 | [Based (Atlas)](../../venues/market-data/based.md) | `based_recorder` | `category`, `symbol` |
 | [Binance](../../venues/market-data/binance.md) | `binance_recorder` | `category`, `symbol` |
 | [Bitget](../../venues/market-data/bitget.md) | `bitget_recorder` | `category`, `symbol` |
+| [BULK](../../venues/market-data/bulk.md) | `bulk_recorder` | `symbol` |
 | [Bybit](../../venues/market-data/bybit.md) | `bybit_recorder` | `category`, `symbol` |
 | [Coinbase](../../venues/market-data/coinbase.md) | `coinbase_recorder` | `product_id` |
 | [Crypto.com (CDC)](../../venues/market-data/cdc.md) | `cdc_recorder` | `instrument_name` |
@@ -122,9 +123,11 @@ segments fall back to `legacy-market.json`; see
 | [KuCoin](../../venues/market-data/kucoin.md) | `kucoin_recorder` | `category`, `symbol` |
 | [Lighter](../../venues/market-data/lighter.md) | `lighter_recorder` | `market_index` |
 | [OKX](../../venues/market-data/okx.md) | `okx_recorder` | `inst_id` |
+| [Phemex](../../venues/market-data/phemex.md) | `phemex_recorder` | `category`, `symbol` |
 | [Pendle V2 AMM (PENDLE)](../../venues/market-data/pendle.md) | `pendle_recorder` | `chain_id`, `market_address` |
 | [Polymarket](../../venues/market-data/polymarket.md) | `polymarket_recorder` | `token_id` |
 | [QFEX](../../venues/market-data/qfex.md) | `qfex_recorder` | `symbol` |
+| [RISEx](../../venues/market-data/risex.md) | `risex_recorder` | `market_id` |
 | [Kalshi](../../venues/market-data/kalshi.md) | `kalshi_recorder` | `category`, `ticker` |
 | [Travix](../../venues/market-data/travix.md) | `travix_recorder` | `symbol` |
 | [UNIV3](../../venues/market-data/univ3.md) | `univ3_recorder` | `chain_id`, `pool_address` |

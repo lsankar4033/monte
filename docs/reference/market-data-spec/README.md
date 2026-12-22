@@ -125,6 +125,8 @@ nanoseconds:
 | **Binance** perp — trades (`trade`) | `receivedTimestampNs` | `T` (trade execution time) | `E` (event/send time) |
 | **Bitget** — book (`books50` / `books`) | `receivedTimestampNs` | `data[].ts` (ms; minute images use write time) | Envelope `ts` (ms; `null` on minute images) |
 | **Bitget** — trades (`publicTrade`) | `receivedTimestampNs` | `data[].T` (trade fill time, ms) | Envelope `ts` (ms) |
+| **BULK** — book (`l2Snapshot`) | `receivedTimestampNs` | `timestamp` (ns) | — (not archived separately) |
+| **BULK** — trades (`trades`) | `receivedTimestampNs` | `time` (ms → ns) | — (not archived separately) |
 | **Bybit** — book (`orderbook`) | `receivedTimestampNs` | `cts` (matching-engine time; falls back to `ts`; minute images use write time) | — (not archived separately) |
 | **Bybit** — trades (`publicTrade`) | `receivedTimestampNs` | `T` (trade fill time) | — (not archived separately) |
 | **Coinbase** — book (`level2`) | `receivedTimestampNs` | Envelope `timestamp` on snapshots; max level `event_time` on updates | — (not archived separately) |
@@ -144,7 +146,10 @@ nanoseconds:
 | **OKX** — book & trades | `receivedTimestampNs` | `ts` (ms) | — (not archived separately) |
 | **Polymarket** — book (`book`, `price_change`) | `receivedTimestampNs` | `timestamp` (ms; minute images use write time) | — (not archived separately) |
 | **Polymarket** — trades (`last_trade_price`) | `receivedTimestampNs` | `timestamp` (ms) | — (not archived separately) |
+| **Phemex** — book (`orderbook`, `orderbook_p`) | `receivedTimestampNs` | `timestamp` (ns; minute images use write time) | `dts` (ns; perp only, `null` on spot/minute images) |
+| **Phemex** — trades (`trade`, `trade_p`) | `receivedTimestampNs` | Trade-row timestamp (ns) | `dts` (ns; perp only) |
 | **QFEX** — book (`level2`) & trades (`trade`) | `receivedTimestampNs` | `time` (RFC3339 ns) | — (not archived separately) |
+| **RISEx** — book (`orderbook`) & trades (`trades`) | `receivedTimestampNs` | `worker_timestamp` (ns; worker/build time, not execution time; minute images use write time) | — (not archived separately) |
 | **Kalshi** — book (`orderbook_snapshot`, `orderbook_delta`) & trades (`trade`) | `receivedTimestampNs` | `ts_ms` / `ts` / `sending_ts_ms` (ms/s → ns; minute images use receive time) | `sending_ts_ms` (`eventTimestampNs`) |
 | **Travix** — book (`v1_orderbook`) | `receivedTimestampNs` | — (no venue timestamp on book frames; `timestampNs` stores receive/image time) | — (not archived separately) |
 | **Travix** — trades (`v1_trades`) | `receivedTimestampNs` | `timestamp` (ms; falls back to receive time if absent) | — (not archived separately) |

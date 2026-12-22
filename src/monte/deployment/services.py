@@ -835,6 +835,7 @@ CATEGORY_RECORDERS: dict[str, tuple[str, tuple[str, ...]]] = {
     "based_recorder": ("BASED_CATEGORY", SPOT_OR_PERP),
     "binance_recorder": ("BINANCE_CATEGORY", SPOT_OR_PERP),
     "bitget_recorder": ("BITGET_CATEGORY", SPOT_OR_PERP),
+    "phemex_recorder": ("PHEMEX_CATEGORY", SPOT_OR_PERP),
     "bybit_recorder": ("BYBIT_CATEGORY", SPOT_OR_PERP),
     "gate_recorder": ("GATE_CATEGORY", SPOT_OR_PERP),
     "kalshi_recorder": ("KALSHI_CATEGORY", ("event", "perp")),

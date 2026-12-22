@@ -41,6 +41,16 @@ use std::collections::BTreeMap;
 ///   on receive time (and KuCoin is not yet a simulation venue).
 /// - **Lighter:** some trades' venue time is seconds before they arrive, not
 ///   when they matched.
+/// - **BULK:** `l2Snapshot` timestamps are venue nanoseconds, trades use a
+///   separate millisecond clock, and snapshots arrive on a slower cadence
+///   than real-time fills; receive time is the common clock until measured.
+/// - **Phemex:** the perp book and trades share `mts`/`dts`, but the book
+///   frequently arrives after a trade at the same `sequence` (measured
+///   2026-12-22), and spot trades carry only their execution timestamp while
+///   the book's `timestamp` is publish time; receive time is the common clock.
+/// - **RISEx:** `worker_timestamp` is a server worker/build clock (median
+///   about 1.44s before block time on 739 sampled trades), not execution
+///   time, so receive time is the common clock.
 /// - **Polymarket:** book updates (`price_change` and post-trade `book`) lead
 ///   `last_trade_price` whose `timestamp` reflects its later publish time (~24 ms
 ///   after match), so receive time is the common clock.
@@ -75,6 +85,7 @@ pub fn supports_venue_time(instrument: &InstrumentId) -> bool {
         SourceExchange::AftermathPerps
         | SourceExchange::Atlas
         | SourceExchange::Based
+        | SourceExchange::Bulk
         | SourceExchange::Cdc
         | SourceExchange::Coinbase
         | SourceExchange::Extended
@@ -85,6 +96,8 @@ pub fn supports_venue_time(instrument: &InstrumentId) -> bool {
         | SourceExchange::Lighter
         | SourceExchange::Kuru
         | SourceExchange::Kuru2
+        | SourceExchange::Phemex
+        | SourceExchange::Risex
         | SourceExchange::Polymarket
         | SourceExchange::Qfex
         | SourceExchange::Crystal

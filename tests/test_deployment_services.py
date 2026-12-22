@@ -1193,10 +1193,43 @@ class DeploymentServicesTests(unittest.TestCase):
                     }
                 )
 
+    def test_risex_and_bulk_list_native_ids(self) -> None:
+        for binary, entry in (
+            ("risex_recorder", {"market_id": 1}),
+            ("bulk_recorder", {"symbol": "BTC-USD"}),
+        ):
+            with self.subTest(binary=binary):
+                config = DeploymentConfig.from_dict(
+                    {
+                        "repo_path": "/srv/monte", "colo": "fal",
+                        "recorders": [{"name": "unit", "binary": binary, "instruments": [entry]}],
+                    }
+                )
+                self.assertEqual(validate_deployment(config, repo_root="."), [])
+        with self.assertRaisesRegex(ValueError, "recorder unit: .*instrument"):
+            DeploymentConfig.from_dict(
+                {
+                    "repo_path": "/srv/monte", "colo": "fal",
+                    "recorders": [
+                        {"name": "unit", "binary": "risex_recorder", "instruments": [{"market_id": "1"}]}
+                    ],
+                }
+            )
+        with self.assertRaisesRegex(ValueError, "recorder unit: .*instrument"):
+            DeploymentConfig.from_dict(
+                {
+                    "repo_path": "/srv/monte", "colo": "fal",
+                    "recorders": [
+                        {"name": "unit", "binary": "bulk_recorder", "instruments": [{"symbol": ""}]}
+                    ],
+                }
+            )
+
     def test_category_recorders_list_their_venues_own_ids(self) -> None:
         for binary, entries in (
             ("binance_recorder", [{"category": "spot", "symbol": "BTCUSDT"}]),
             ("bitget_recorder", [{"category": "perp", "symbol": "BTCUSDT"}]),
+            ("phemex_recorder", [{"category": "perp", "symbol": "BTCUSDT"}]),
             ("bybit_recorder", [{"category": "linear", "symbol": "BTCUSDT"}]),
             ("gate_recorder", [{"category": "perp", "symbol": "BTC_USDT"}]),
             ("kalshi_recorder", [{"category": "perp", "ticker": "KXBTCPERP"}]),
@@ -1206,6 +1239,7 @@ class DeploymentServicesTests(unittest.TestCase):
             env = {
                 "binance_recorder": "BINANCE_CATEGORY",
                 "bitget_recorder": "BITGET_CATEGORY",
+                "phemex_recorder": "PHEMEX_CATEGORY",
                 "bybit_recorder": "BYBIT_CATEGORY",
                 "gate_recorder": "GATE_CATEGORY",
                 "kalshi_recorder": "KALSHI_CATEGORY",
@@ -1237,6 +1271,8 @@ class DeploymentServicesTests(unittest.TestCase):
              {"category": "perp", "symbol": "BTCUSDT"}),
             ("bitget-spot", "bitget_recorder", "BITGET_CATEGORY", "spot",
              {"category": "perp", "symbol": "BTCUSDT"}),
+            ("phemex-spot", "phemex_recorder", "PHEMEX_CATEGORY", "spot",
+             {"category": "perp", "symbol": "BTCUSDT"}),
             ("bybit-spot", "bybit_recorder", "BYBIT_CATEGORY", "spot",
              {"category": "linear", "symbol": "BTCUSDT"}),
             ("gate-spot", "gate_recorder", "GATE_CATEGORY", "spot",
@@ -1263,6 +1299,7 @@ class DeploymentServicesTests(unittest.TestCase):
             [
                 "binance-spot: a spot unit cannot record {'category': 'perp', 'symbol': 'BTCUSDT'}",
                 "bitget-spot: a spot unit cannot record {'category': 'perp', 'symbol': 'BTCUSDT'}",
+                "phemex-spot: a spot unit cannot record {'category': 'perp', 'symbol': 'BTCUSDT'}",
                 "bybit-spot: a spot unit cannot record {'category': 'linear', 'symbol': 'BTCUSDT'}",
                 "gate-spot: a spot unit cannot record {'category': 'perp', 'symbol': 'BTC_USDT'}",
                 "kalshi-event: a event unit cannot record {'category': 'perp', 'ticker': 'KXBTCPERP'}",

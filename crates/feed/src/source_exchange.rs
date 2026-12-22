@@ -11,6 +11,7 @@ pub enum SourceExchange {
     Binance,
     Bitget,
     Bybit,
+    Bulk,
     Cdc,
     Coinbase,
     Extended,
@@ -28,6 +29,7 @@ pub enum SourceExchange {
     Okx,
     Polymarket,
     Qfex,
+    Risex,
     Crystal,
     HelloTrade,
     Travix,
@@ -39,6 +41,7 @@ pub enum SourceExchange {
     Slipstream,
     /// Pendle V2 AMM pools (`PT` and `YT`), projected into coupled books in `accountingAsset`.
     Pendle,
+    Phemex,
     Upbit,
     /// Databento order-by-order subscriptions (`XNAS.DBMBO.*`, `ARCX.DBMBO.*`,
     /// `BATS.DBMBO.*`, `XNYS.DBMBO.*`, `EDGX.DBMBO.*`), carrying the exchange
@@ -74,6 +77,7 @@ impl SourceExchange {
             Some(("BINANCE", _)) => Self::Binance,
             Some(("BITGET", _)) => Self::Bitget,
             Some(("BYBIT", _)) => Self::Bybit,
+            Some(("BULK", _)) => Self::Bulk,
             Some(("CDC", _)) => Self::Cdc,
             Some(("COINBASE", _)) => Self::Coinbase,
             Some(("EXTENDED", _)) => Self::Extended,
@@ -88,6 +92,7 @@ impl SourceExchange {
             Some(("OKX", _)) => Self::Okx,
             Some(("POLYMARKET", _)) => Self::Polymarket,
             Some(("QFEX", _)) => Self::Qfex,
+            Some(("RISEX", _)) => Self::Risex,
             Some(("CRYSTAL", _)) => Self::Crystal,
             Some(("HELLOTRADE", _)) => Self::HelloTrade,
             Some(("TRAVIX", _)) => Self::Travix,
@@ -95,6 +100,7 @@ impl SourceExchange {
             Some(("UNIV4", _)) => Self::Univ4,
             Some(("SLIPSTREAM", _)) => Self::Slipstream,
             Some(("PENDLE", _)) => Self::Pendle,
+            Some(("PHEMEX", _)) => Self::Phemex,
             Some(("UPBIT", _)) => Self::Upbit,
             Some((venue, rest)) if is_databento_mbo_instrument(venue, rest) => {
                 Self::DatabentoMbo(venue.to_owned())
@@ -123,6 +129,7 @@ impl SourceExchange {
             | Self::Binance
             | Self::Bitget
             | Self::Bybit
+            | Self::Bulk
             | Self::Cdc
             | Self::Coinbase
             | Self::Extended
@@ -135,8 +142,10 @@ impl SourceExchange {
             | Self::Okx
             | Self::Polymarket
             | Self::Qfex
+            | Self::Risex
             | Self::HelloTrade
             | Self::Travix
+            | Self::Phemex
             | Self::Upbit
             | Self::DatabentoMbo(_)
             | Self::Other(_) => false,
@@ -159,6 +168,7 @@ impl SourceExchange {
             | Self::Binance
             | Self::Bitget
             | Self::Bybit
+            | Self::Bulk
             | Self::Cdc
             | Self::Coinbase
             | Self::Extended
@@ -171,12 +181,14 @@ impl SourceExchange {
             | Self::Okx
             | Self::Polymarket
             | Self::Qfex
+            | Self::Risex
             | Self::HelloTrade
             | Self::Travix
             | Self::Univ3
             | Self::Univ4
             | Self::Slipstream
             | Self::Pendle
+            | Self::Phemex
             | Self::Upbit
             | Self::Other(_) => false,
         }
@@ -210,8 +222,11 @@ impl SourceExchange {
             | Self::Travix
             | Self::Univ3
             | Self::Univ4
-            | Self::Slipstream => true,
+            | Self::Slipstream
+            | Self::Phemex
+            | Self::Risex => true,
             Self::AftermathPerps
+            | Self::Bulk
             | Self::Hyperliquid
             | Self::Kalshi
             | Self::Kuru
@@ -280,10 +295,13 @@ impl SourceExchange {
             | Self::Polymarket
             | Self::Qfex
             | Self::Crystal
+            | Self::Bulk
+            | Self::Risex
             | Self::Travix
             | Self::Univ3
             | Self::Univ4
             | Self::Slipstream
+            | Self::Phemex
             | Self::Upbit
             | Self::DatabentoMbo(_) => true,
             // ATLAS, like Lighter, snapshots only on subscribe.
@@ -315,6 +333,7 @@ impl SourceExchange {
             Self::AftermathPerps
             | Self::Atlas
             | Self::Based
+            | Self::Bulk
             | Self::Coinbase
             | Self::Extended
             | Self::Gate
@@ -326,10 +345,12 @@ impl SourceExchange {
             | Self::Pendle
             | Self::Polymarket
             | Self::Crystal
+            | Self::Risex
             | Self::Travix
             | Self::Univ3
             | Self::Univ4
             | Self::Slipstream
+            | Self::Phemex
             | Self::Upbit
             | Self::DatabentoMbo(_)
             | Self::Other(_) => false,

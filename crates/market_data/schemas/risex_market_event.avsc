@@ -1,0 +1,295 @@
+{
+  "type": "record",
+  "name": "MarketEvent",
+  "namespace": "trade.risex.marketdata.v1",
+  "doc": "RISEx public perpetual websocket market-data row. Prices are quote/base and sizes are base units, as the venue publishes them.",
+  "fields": [
+    {
+      "name": "eventType",
+      "type": {
+        "type": "enum",
+        "name": "EventType",
+        "symbols": [
+          "Reserved0",
+          "Snapshot",
+          "L2Update",
+          "Trade"
+        ]
+      },
+      "doc": "Valid binary enum codes are Snapshot=1, L2Update=2, Trade=3. Reserved0 is invalid."
+    },
+    {
+      "name": "sequenceNumber",
+      "type": "long",
+      "doc": "LiveBatcher envelope/publisher sequence for this market; every row of one socket read shares it."
+    },
+    {
+      "name": "sourceSequence",
+      "type": [
+        "null",
+        "long"
+      ],
+      "default": null,
+      "doc": "No RISEx feed sequence exists; null for live rows. Reserved for a future validated monotone source key."
+    },
+    {
+      "name": "timestampNs",
+      "type": "long",
+      "doc": "worker_timestamp for live venue rows; receive time for synthetic minute images; block time for historical REST trade backfill."
+    },
+    {
+      "name": "receivedTimestampNs",
+      "type": "long",
+      "doc": "Recorder receive time in Unix epoch nanoseconds. Replay runs on this clock."
+    },
+    {
+      "name": "eventTimestampNs",
+      "type": [
+        "null",
+        "long"
+      ],
+      "default": null,
+      "doc": "Null: RISEx has no separate publish/message timestamp on these channels."
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "doc": "perp (the only category this recorder writes)."
+    },
+    {
+      "name": "marketId",
+      "type": "long",
+      "doc": "Native RISEx market ID used by REST and WS subscriptions."
+    },
+    {
+      "name": "venueSymbol",
+      "type": "string",
+      "doc": "Venue pair name from config.name, e.g. BTC/USDC."
+    },
+    {
+      "name": "symbol",
+      "type": "string",
+      "doc": "Canonical instrument symbol without venue prefix, e.g. BTCUSDCP."
+    },
+    {
+      "name": "blockNumber",
+      "type": [
+        "null",
+        "long"
+      ],
+      "default": null,
+      "doc": "Block at which the book state was read, or the trade's block."
+    },
+    {
+      "name": "logIndex",
+      "type": [
+        "null",
+        "long"
+      ],
+      "default": null,
+      "doc": "Block-wide log index of the latest book change or trade match event."
+    },
+    {
+      "name": "checksum",
+      "type": [
+        "null",
+        "long"
+      ],
+      "default": null,
+      "doc": "Venue full-book CRC32 after the update; null on snapshots (which carry none)."
+    },
+    {
+      "name": "levelCount",
+      "type": [
+        "null",
+        "long"
+      ],
+      "default": null,
+      "doc": "Total levels in a venue snapshot; null for updates and trades."
+    },
+    {
+      "name": "transactionHash",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Trade transaction hash, when the trade channel supplies it."
+    },
+    {
+      "name": "payload",
+      "type": [
+        {
+          "type": "record",
+          "name": "SnapshotPayload",
+          "fields": [
+            {
+              "name": "bids",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "SnapshotBidLevel",
+                  "fields": [
+                    {
+                      "name": "price",
+                      "type": "double"
+                    },
+                    {
+                      "name": "size",
+                      "type": "double"
+                    },
+                    {
+                      "name": "orderCount",
+                      "type": "int"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "asks",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "SnapshotAskLevel",
+                  "fields": [
+                    {
+                      "name": "price",
+                      "type": "double"
+                    },
+                    {
+                      "name": "size",
+                      "type": "double"
+                    },
+                    {
+                      "name": "orderCount",
+                      "type": "int"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "record",
+          "name": "L2UpdatePayload",
+          "fields": [
+            {
+              "name": "changes",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "LevelChange",
+                  "fields": [
+                    {
+                      "name": "side",
+                      "type": {
+                        "type": "enum",
+                        "name": "BookSide",
+                        "symbols": [
+                          "Reserved0",
+                          "Buy",
+                          "Sell"
+                        ]
+                      }
+                    },
+                    {
+                      "name": "price",
+                      "type": "double"
+                    },
+                    {
+                      "name": "size",
+                      "type": "double",
+                      "doc": "Absolute aggregate quantity after the change; zero deletes the level."
+                    },
+                    {
+                      "name": "orderCount",
+                      "type": "int"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "record",
+          "name": "TradePayload",
+          "fields": [
+            {
+              "name": "side",
+              "type": {
+                "type": "enum",
+                "name": "TradeSide",
+                "symbols": [
+                  "Reserved0",
+                  "Buy",
+                  "Sell"
+                ]
+              },
+              "doc": "Aggressor/taker side, opposite the resting maker_side."
+            },
+            {
+              "name": "makerSide",
+              "type": {
+                "type": "enum",
+                "name": "MakerSide",
+                "symbols": [
+                  "Reserved0",
+                  "Buy",
+                  "Sell"
+                ]
+              },
+              "doc": "Resting maker side as sent by the venue (0=buy, 1=sell)."
+            },
+            {
+              "name": "price",
+              "type": "double"
+            },
+            {
+              "name": "size",
+              "type": "double"
+            },
+            {
+              "name": "tradeId",
+              "type": "string"
+            },
+            {
+              "name": "makerOrderId",
+              "type": "string"
+            },
+            {
+              "name": "takerOrderId",
+              "type": "string"
+            },
+            {
+              "name": "maker",
+              "type": "string"
+            },
+            {
+              "name": "taker",
+              "type": "string"
+            },
+            {
+              "name": "feeMaker",
+              "type": "double"
+            },
+            {
+              "name": "feeTaker",
+              "type": "double"
+            },
+            {
+              "name": "feeLiquidation",
+              "type": "double"
+            }
+          ]
+        }
+      ],
+      "doc": "Event-specific payload. The branch must agree with eventType."
+    }
+  ]
+}

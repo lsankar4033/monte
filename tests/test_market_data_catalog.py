@@ -352,6 +352,10 @@ class MarketDataCatalogTests(unittest.TestCase):
         cases = [
             (("bitget", "spot", "events", "BTCUSDT"), "BITGET.BTCUSDT", "events"),
             (("bitget", "perp", "events", "BTCUSDT"), "BITGET.BTCUSDTP", "events"),
+            (("bulk", "events", "BTCUSDP"), "BULK.BTCUSDP", "events"),
+            (("phemex", "spot", "events", "sBTCUSDT"), "PHEMEX.BTCUSDT", "events"),
+            (("phemex", "perp", "events", "BTCUSDT"), "PHEMEX.BTCUSDTP", "events"),
+            (("risex", "perp", "events", "1"), "RISEX.BTCUSDCP", "events"),
             (("cdc", "events", "BTC_USD"), "CDC.BTCUSD", "events"),
             (("cdc", "events", "BTCUSD-PERP"), "CDC.BTCUSDP", "events"),
             (("coinbase", "events", "AAVE-USD"), "COINBASE.AAVEUSD", "events"),

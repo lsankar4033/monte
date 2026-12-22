@@ -44,6 +44,7 @@ const BASE_UNIT_VENUES: &[&str] = &[
     monte_venues::binance::VENUE,
     monte_venues::bitget::VENUE,
     monte_venues::bybit::VENUE,
+    monte_venues::bulk::VENUE,
     monte_venues::cdc::VENUE,
     monte_venues::coinbase::VENUE,
     monte_venues::extended::VENUE,
@@ -56,6 +57,7 @@ const BASE_UNIT_VENUES: &[&str] = &[
     monte_venues::crystal::definition::VENUE,
     monte_venues::polymarket::VENUE,
     monte_venues::pendle::definition::VENUE,
+    monte_venues::phemex::VENUE,
     monte_venues::univ3::definition::VENUE,
     monte_venues::univ4::definition::VENUE,
     monte_venues::slipstream::definition::VENUE,
@@ -63,6 +65,7 @@ const BASE_UNIT_VENUES: &[&str] = &[
     // No sizes: each side replays at `pyth::NOMINAL_QUANTITY` base units.
     monte_venues::pyth::VENUE,
     monte_venues::qfex::VENUE,
+    monte_venues::risex::VENUE,
     monte_venues::travix::VENUE,
 ];
 

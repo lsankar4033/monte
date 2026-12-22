@@ -61,10 +61,12 @@ const DEPTH_SPECS: &[DepthSpec] = &[
     DepthSpec {
         depth: BBO_DEPTH,
         incremental: false,
+        sequence_policy: crate::merged_book::SequencePolicy::Contiguous,
     },
     DepthSpec {
         depth: ORDER_BOOK_DEPTH,
         incremental: true,
+        sequence_policy: crate::merged_book::SequencePolicy::Contiguous,
     },
 ];
 

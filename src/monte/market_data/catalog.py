@@ -221,6 +221,7 @@ MARKET_DIR_LAYOUTS: dict[str, tuple[frozenset[str], int, int]] = {
     "based": (frozenset({"events"}), 2, 4),
     "binance": (frozenset({"events"}), 2, 4),
     "bitget": (frozenset({"events"}), 2, 4),
+    "bulk": (frozenset({"events"}), 1, 3),
     "db": (frozenset({"events", "snapshots"}), 2, 4),
     "edgx": (frozenset({"events", "snapshots"}), 2, 4),
     "iexg": (frozenset({"events", "snapshots"}), 2, 4),
@@ -234,6 +235,8 @@ MARKET_DIR_LAYOUTS: dict[str, tuple[frozenset[str], int, int]] = {
     "lighter": (frozenset({"events"}), 2, 4),
     "atlas": (frozenset({"events"}), 2, 4),
     "kalshi": (frozenset({"events"}), 2, 4),
+    "phemex": (frozenset({"events"}), 2, 4),
+    "risex": (frozenset({"events"}), 2, 4),
     "tardis": (frozenset({"events"}), 2, 4),
 }
 

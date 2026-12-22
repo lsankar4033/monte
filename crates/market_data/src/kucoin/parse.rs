@@ -182,6 +182,7 @@ pub(crate) fn parse_message(raw: &str) -> Result<ParsedMessage<KucoinTradeExtra>
             last_seq: obu.seq_end,
             timestamp_ns: normalize_ns(obu.match_ns),
             event_timestamp_ns: env.publish_ns.map(normalize_ns),
+            auxiliary_timestamp_ns: None,
             bids,
             asks,
         }));
@@ -210,6 +211,7 @@ pub(crate) fn parse_message(raw: &str) -> Result<ParsedMessage<KucoinTradeExtra>
             source_sequence: trade.event_seq,
             timestamp_ns: normalize_ns(trade.match_ns),
             event_timestamp_ns: env.publish_ns.map(normalize_ns),
+            auxiliary_timestamp_ns: None,
             extra: KucoinTradeExtra { rpi: trade.rpi },
         }]));
     }

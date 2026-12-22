@@ -1,7 +1,8 @@
 //! Shared multi-depth book arbitrator for venues that publish fast shallow
 //! snapshots (`books1`, `books5`, KuCoin UTA `obu` `depth=1`) alongside a
 //! deeper sequenced incremental book (`books50`, `books`, KuCoin UTA
-//! `increment@10ms`) sharing one cross-depth sequence space.
+//! `increment@10ms`, Phemex `orderbook`/`orderbook_p`) sharing one cross-depth
+//! sequence space.
 //!
 //! Each subscribed depth keeps its own book and vouches for its price window:
 //! - On bids, from its lowest level (or `0` when holding fewer than `depth`
@@ -21,6 +22,20 @@ use anyhow::{Result, bail};
 use monte_core::Side;
 use std::collections::BTreeMap;
 
+/// How an incremental depth's sequence advances between messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SequencePolicy {
+    /// Consecutive first/last bounds, as Gate `U`/`u` and KuCoin `O`/`C`:
+    /// apply when `first_seq <= prev + 1 <= last_seq`, and report a gap when
+    /// the next message starts past `prev + 1`.
+    Contiguous,
+    /// A monotonic per-symbol counter with no contiguous-range guarantee, as
+    /// Phemex's `sequence`: every venue level/sequence jump is a valid update,
+    /// so only a non-increasing sequence is stale and only a decrease is a
+    /// gap. Deltas still apply in receive order.
+    Monotonic,
+}
+
 /// Specification of one subscribed depth channel in a [`MergedBook`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct DepthSpec {
@@ -30,6 +45,9 @@ pub(crate) struct DepthSpec {
     /// `false` for snapshot-only fast channels (every frame replaces that depth's
     /// window without restarting the merged book whole).
     pub(crate) incremental: bool,
+    /// Sequence semantics for this incremental channel. Fast snapshot-only
+    /// depths ignore it, since they only compare sequence for freshness.
+    pub(crate) sequence_policy: SequencePolicy,
 }
 
 /// What a message did to the merged book.
@@ -60,6 +78,7 @@ struct DepthBook {
     asks: Levels,
     synced: bool,
     seq: Option<i64>,
+    sequence_policy: SequencePolicy,
 }
 
 impl DepthBook {
@@ -70,6 +89,7 @@ impl DepthBook {
             asks: Levels::new(),
             synced: false,
             seq: None,
+            sequence_policy: spec.sequence_policy,
         }
     }
 
@@ -251,8 +271,13 @@ impl MergedBook {
         Ok(self.merge(true, index, [Vec::new(), Vec::new()]))
     }
 
-    /// Check sequence continuity `(first_seq, last_seq)` for an incremental
-    /// depth (KuCoin `O`/`C`, Gate `U`/`u`).
+    /// Check sequence continuity for an incremental depth according to its
+    /// [`SequencePolicy`].
+    ///
+    /// [`SequencePolicy::Contiguous`] uses `(first_seq, last_seq)` bounds
+    /// (KuCoin `O`/`C`, Gate `U`/`u`); [`SequencePolicy::Monotonic`] ignores
+    /// the bounds and only requires `last_seq` to advance, which is the
+    /// contract Phemex documents and measures.
     pub(crate) fn check_sequence(
         &self,
         depth: u16,
@@ -264,17 +289,34 @@ impl MergedBook {
             return None;
         }
         let prev = book.seq?;
-        if last_seq <= prev {
-            return Some(SequenceCheck::Stale);
-        }
         let expected_next = prev.saturating_add(1);
-        if first_seq > expected_next {
-            return Some(SequenceCheck::Gap {
+        match book.sequence_policy {
+            // A decrease proves the stream restarted or the book was
+            // rebuilt under us, so resync. Equal is a duplicate.
+            SequencePolicy::Monotonic if last_seq < prev => Some(SequenceCheck::Gap {
                 expected_next,
-                got_first: first_seq,
-            });
+                got_first: last_seq,
+            }),
+            SequencePolicy::Monotonic => {
+                if last_seq == prev {
+                    Some(SequenceCheck::Stale)
+                } else {
+                    Some(SequenceCheck::Apply)
+                }
+            }
+            SequencePolicy::Contiguous => {
+                if last_seq <= prev {
+                    Some(SequenceCheck::Stale)
+                } else if first_seq > expected_next {
+                    Some(SequenceCheck::Gap {
+                        expected_next,
+                        got_first: first_seq,
+                    })
+                } else {
+                    Some(SequenceCheck::Apply)
+                }
+            }
         }
-        Some(SequenceCheck::Apply)
     }
 
     /// Check explicit previous-sequence linkage `(prev_seq, seq)` for an
@@ -580,14 +622,17 @@ mod tests {
             DepthSpec {
                 depth: 1,
                 incremental: false,
+                sequence_policy: SequencePolicy::Contiguous,
             },
             DepthSpec {
                 depth: 5,
                 incremental: false,
+                sequence_policy: SequencePolicy::Contiguous,
             },
             DepthSpec {
                 depth: 50,
                 incremental: true,
+                sequence_policy: SequencePolicy::Contiguous,
             },
         ]);
 
@@ -701,10 +746,12 @@ mod tests {
             DepthSpec {
                 depth: 1,
                 incremental: false,
+                sequence_policy: SequencePolicy::Contiguous,
             },
             DepthSpec {
                 depth: 500,
                 incremental: true,
+                sequence_policy: SequencePolicy::Contiguous,
             },
         ]);
 
@@ -746,10 +793,12 @@ mod tests {
             DepthSpec {
                 depth: 1,
                 incremental: false,
+                sequence_policy: SequencePolicy::Contiguous,
             },
             DepthSpec {
                 depth: 500,
                 incremental: true,
+                sequence_policy: SequencePolicy::Contiguous,
             },
         ]);
         book.apply_incremental_snapshot(500, 100, &[lvl(100.0, 1.0)], &[lvl(101.0, 1.0)])
@@ -773,10 +822,12 @@ mod tests {
             DepthSpec {
                 depth: 1,
                 incremental: false,
+                sequence_policy: SequencePolicy::Contiguous,
             },
             DepthSpec {
                 depth: 500,
                 incremental: true,
+                sequence_policy: SequencePolicy::Contiguous,
             },
         ]);
         book.apply_incremental_snapshot(
@@ -807,10 +858,12 @@ mod tests {
             DepthSpec {
                 depth: 1,
                 incremental: false,
+                sequence_policy: SequencePolicy::Contiguous,
             },
             DepthSpec {
                 depth: 2,
                 incremental: true,
+                sequence_policy: SequencePolicy::Contiguous,
             },
         ]);
 
@@ -836,5 +889,94 @@ mod tests {
                 vec![lvl(101.0, 1.0), lvl(102.0, 2.0)],
             ))
         );
+    }
+
+    #[test]
+    fn contiguous_and_monotonic_sequence_policies_differ_on_skipped_sequences() {
+        let contiguous = MergedBook::new(&[DepthSpec {
+            depth: 30,
+            incremental: true,
+            sequence_policy: SequencePolicy::Contiguous,
+        }]);
+        let monotonic = MergedBook::new(&[DepthSpec {
+            depth: 30,
+            incremental: true,
+            sequence_policy: SequencePolicy::Monotonic,
+        }]);
+        let mut contiguous = contiguous;
+        let mut monotonic = monotonic;
+        contiguous
+            .apply_incremental_snapshot(30, 100, &[lvl(99.0, 1.0)], &[lvl(101.0, 1.0)])
+            .unwrap();
+        monotonic
+            .apply_incremental_snapshot(30, 100, &[lvl(99.0, 1.0)], &[lvl(101.0, 1.0)])
+            .unwrap();
+
+        // Phemex increments its sequence for events on other symbols, so a
+        // jump of 137 is a valid next update for this symbol.
+        assert_eq!(
+            contiguous.check_sequence(30, 237, 237),
+            Some(SequenceCheck::Gap {
+                expected_next: 101,
+                got_first: 237,
+            })
+        );
+        assert_eq!(
+            monotonic.check_sequence(30, 237, 237),
+            Some(SequenceCheck::Apply)
+        );
+
+        // Equal sequences are stale under both. A decrease is stale (a late
+        // duplicate) under contiguous bounds but proves a restart under the
+        // monotonic policy, where the counter never legitimately goes back.
+        for book in [&contiguous, &monotonic] {
+            assert_eq!(
+                book.check_sequence(30, 237, 100),
+                Some(SequenceCheck::Stale)
+            );
+        }
+        assert_eq!(
+            contiguous.check_sequence(30, 237, 99),
+            Some(SequenceCheck::Stale)
+        );
+        assert_eq!(
+            monotonic.check_sequence(30, 237, 99),
+            Some(SequenceCheck::Gap {
+                expected_next: 101,
+                got_first: 99,
+            })
+        );
+    }
+
+    #[test]
+    fn monotonic_policy_applies_large_jumps_in_order() {
+        let mut book = MergedBook::new(&[DepthSpec {
+            depth: 30,
+            incremental: true,
+            sequence_policy: SequencePolicy::Monotonic,
+        }]);
+        book.apply_incremental_snapshot(
+            30,
+            100,
+            &[lvl(99.0, 1.0), lvl(98.0, 1.0)],
+            &[lvl(101.0, 1.0)],
+        )
+        .unwrap();
+        assert_eq!(
+            book.check_sequence(30, 250, 250),
+            Some(SequenceCheck::Apply)
+        );
+        let update = book
+            .apply_incremental_delta(
+                30,
+                250,
+                &[chg(Side::Buy, 99.0, 0.0), chg(Side::Buy, 99.5, 2.0)],
+            )
+            .unwrap();
+        assert_eq!(
+            update,
+            MergedUpdate::Changes(vec![chg(Side::Buy, 99.0, 0.0), chg(Side::Buy, 99.5, 2.0),])
+        );
+        assert_eq!(book.seq(), Some(250));
     }
 }

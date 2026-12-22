@@ -119,6 +119,7 @@ Venues that resolve their own markets, and the entry each lists:
 | Based (Atlas) | `{"category": "spot" \| "perp", "symbol": "BTCUSDT"}` |
 | Binance | `{"category": "spot" \| "perp", "symbol": "BTCUSDT"}` |
 | Bitget | `{"category": "spot" \| "perp", "symbol": "BTCUSDT"}` |
+| BULK | `{"symbol": "BTC-USD"}` |
 | Bybit | `{"category": "spot" \| "linear", "symbol": "BTCUSDT"}` |
 | Coinbase | `{"product_id": "MON-USD"}` |
 | CDC | `{"instrument_name": "BTC_USD"}` or `{"instrument_name": "BTCUSD-PERP"}` |
@@ -129,9 +130,11 @@ Venues that resolve their own markets, and the entry each lists:
 | KuCoin | `{"category": "spot", "symbol": "BTC-USDT"}` / `{"category": "perp", "symbol": "XBTUSDTM"}` |
 | Lighter | `{"market_index": 91}` |
 | OKX | `{"inst_id": "BTC-USDT-SWAP"}` |
+| Phemex | `{"category": "spot" \| "perp", "symbol": "sBTCUSDT" \| "BTCUSDT"}` |
 | PENDLE | `{"chain_id": 143, "market_address": "0x...", "kind": "both" \| "pt" \| "yt"}`; named `PENDLE.<chain ID>.<PT\|YT>_<ASSET>_<DDMMMYYYY>_<ADDR6>` |
 | Polymarket | `{"token_id": "<clob_token_id>"}`; named `POLYMARKET.<SLUG>_<OUTCOME>_<HASH8>` |
 | QFEX | `{"symbol": "AAPL-USD"}` |
+| RISEx | `{"market_id": 1}` |
 | Kalshi | `{"category": "event", "ticker": "KXBTC-26DEC31-T100000"}` or `{"category": "perp", "ticker": "KXBTCPERP"}` |
 | Travix | `{"symbol": "BTC-USDC"}` |
 | UNIV3 | `{"chain_id": 143, "pool_address": "0x..."}`; named `UNIV3.<chain ID>.<BASE><QUOTE>_<fee in pips>` (`1 pip = 1e-6`, e.g. `500 = 0.05%`) |

@@ -260,6 +260,7 @@ fn parse_obu(cursor: &mut Cursor<'_>, block_length: usize) -> Result<ParsedMessa
         last_seq: last_id,
         timestamp_ns,
         event_timestamp_ns,
+        auxiliary_timestamp_ns: None,
         bids,
         asks,
     }))
@@ -310,14 +311,14 @@ fn parse_spot_trade(cursor: &mut Cursor<'_>, block_length: usize) -> Result<Pars
     } else if create_time != 0 {
         timestamp_to_ns(create_time, "spotTrade.createTime")?
     } else {
-        event_timestamp_ns
-            .ok_or_else(|| anyhow!("Gate SBE spot trade missing timestamp fields"))?
+        event_timestamp_ns.ok_or_else(|| anyhow!("Gate SBE spot trade missing timestamp fields"))?
     };
 
     Ok(ParsedMessage::Trades(vec![ParsedTrade {
         pair: currency_pair.to_string(),
         timestamp_ns,
         event_timestamp_ns,
+        auxiliary_timestamp_ns: None,
         side,
         price,
         size,
@@ -396,6 +397,7 @@ fn parse_futures_trades(cursor: &mut Cursor<'_>, block_length: usize) -> Result<
             pair: contract.to_string(),
             timestamp_ns,
             event_timestamp_ns,
+            auxiliary_timestamp_ns: None,
             side,
             price,
             size,
@@ -1189,7 +1191,13 @@ mod tests {
         let ParsedMessage::Obu(obu) = parse_binary("spot", &buf).unwrap() else {
             panic!("expected OBU");
         };
-        assert_eq!(obu.bids, vec![Level { price: 47819.7, size: 0.000263 }]);
+        assert_eq!(
+            obu.bids,
+            vec![Level {
+                price: 47819.7,
+                size: 0.000263
+            }]
+        );
 
         // Futures trades with 4 extra root bytes and 4 extra bytes per trade entry.
         let mut fbuf = Vec::new();

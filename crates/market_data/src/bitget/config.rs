@@ -68,6 +68,7 @@ impl BookChannel {
         DepthSpec {
             depth: self.depth(),
             incremental: self.is_incremental(),
+            sequence_policy: crate::merged_book::SequencePolicy::Contiguous,
         }
     }
 }

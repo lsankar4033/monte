@@ -9,6 +9,7 @@ pub(crate) mod based;
 mod binance;
 pub(crate) mod binance_book;
 mod bitget;
+pub(crate) mod bulk;
 mod bybit;
 pub mod candles;
 mod cdc;
@@ -30,6 +31,7 @@ mod level_avro_fast;
 mod lighter;
 mod okx;
 pub(crate) mod onchain;
+mod phemex;
 mod polymarket;
 #[cfg(feature = "profiling")]
 mod profile;
@@ -37,6 +39,7 @@ mod pyth;
 mod qfex;
 mod receive_time;
 pub(crate) mod recorded_markets;
+mod risex;
 pub(crate) mod segments;
 mod size_rules;
 mod tardis;
@@ -75,6 +78,7 @@ use atlas::AtlasHistoricalSource;
 use based::BasedHistoricalSource;
 use binance::BinanceHistoricalSource;
 use bitget::BitgetHistoricalSource;
+use bulk::BulkHistoricalSource;
 use bybit::BybitHistoricalSource;
 use cdc::CdcHistoricalSource;
 use coinbase::CoinbaseHistoricalSource;
@@ -93,10 +97,12 @@ use lighter::LighterHistoricalSource;
 use num_bigint::BigInt;
 use num_traits::ToPrimitive;
 use okx::OkxHistoricalSource;
+use phemex::PhemexHistoricalSource;
 use polymarket::PolymarketHistoricalSource;
 use pyth::PythHistoricalSource;
 use qfex::QfexHistoricalSource;
 use receive_time::ReceiveClock;
+use risex::RisexHistoricalSource;
 use tardis::TardisHistoricalSource;
 use travix::TravixHistoricalSource;
 use upbit::UpbitHistoricalSource;
@@ -809,6 +815,8 @@ impl HistoricalMarketDataReader {
         } else {
             match exchange {
                 "KURU1" => load!(KuruHistoricalSource),
+            "RISEX" => load!(RisexHistoricalSource),
+            "BULK" => load!(BulkHistoricalSource),
             "EXTENDED" => load!(ExtendedHistoricalSource),
             "ATLAS" => load!(AtlasHistoricalSource),
             "LIGHTER" => load!(LighterHistoricalSource),
@@ -947,6 +955,16 @@ impl HistoricalMarketDataReader {
                 profile.as_deref_mut(),
             ),
             "OKX" => OkxHistoricalSource.load_packets(
+                &self.market_data_root,
+                instrument,
+                start_ns,
+                end_ns,
+                require_end_coverage,
+                continuation.as_deref_mut(),
+                #[cfg(feature = "profiling")]
+                profile.as_deref_mut(),
+            ),
+            "PHEMEX" => PhemexHistoricalSource.load_packets(
                 &self.market_data_root,
                 instrument,
                 start_ns,
